@@ -1,0 +1,1 @@
+{"description":"A roguelike deckbuilder: 137 cards, Beasts, set Wards, Convergence fusion and Ascension tribute across three acts of star-rooms.","license":"MIT","name":"starfall-cartographer","private":true,"scripts":{"serve":"node serve.ts","start":"node main.ts","test":"node --test tests/game.test.mjs"},"type":"module","version":"1.0.0"}
