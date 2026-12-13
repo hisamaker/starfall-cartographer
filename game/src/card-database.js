@@ -71,7 +71,7 @@ export const CARD_DEFINITIONS = [
   rite('c12', 'Ashes to Ink', 'CINDER', 1, 'COMMON', 'Discard 1 card. Gain 2 Energy.', [['discard', 1], ['energy', 2]]),
   rite('c13', 'Smoldering Field', 'CINDER', 2, 'UNCOMMON', 'Eclipse 2 to ALL enemies. Draw 1.', [['eclipseAll', 2], ['draw', 1]]),
   ward('c14', 'Ember Trapdoor', 'CINDER', 1, 'COMMON', 'attack', 'WARD: when an enemy attacks, Eclipse 6 to it.', [['eclipseAttacker', 6]]),
-  ward('c15', 'Phoenix Ledger', 'CINDER', 2, 'RARE', 'beastDown', 'WARD: when your Beast falls, summon a 8/10 Phoenix token.', [['token', 8]]),
+  ward('c15', 'Phoenix Ledger', 'CINDER', 2, 'RARE', 'beastDown', 'WARD: when your Beast falls, summon a 8/10 Phoenix token.', [['token', 8, 'Phoenix']]),
   ward('c16', 'Last Bonfire', 'CINDER', 2, 'UNCOMMON', 'hurt', 'WARD: when you take damage, deal 8 to ALL enemies and Eclipse 2 to ALL.', [['dmgAll', 8], ['eclipseAll', 2]]),
 
   // ---- TIDE: draw and discard engines ----
@@ -101,7 +101,7 @@ export const CARD_DEFINITIONS = [
   rite('b06', 'Thornwall', 'BLOOM', 1, 'COMMON', 'Gain 8 Block. Thorns 4 this battle.', [['block', 8], ['thorns', 4]]),
   rite('b07', 'Photosynthesis', 'BLOOM', 1, 'UNCOMMON', 'Gain 7 Block. Draw 1.', [['block', 7], ['draw', 1]]),
   rite('b08', 'Regrowth', 'BLOOM', 2, 'COMMON', 'Heal 11 HP.', [['heal', 11]]),
-  rite('b09', 'Bark Armor', 'BLOOM', 2, 'UNCOMMON', 'Your Beasts gain +6 HP and heal 6. Gain 6 Block.', [['healBeasts', 6], ['block', 6]]),
+  rite('b09', 'Bark Armor', 'BLOOM', 2, 'UNCOMMON', 'Your Beasts gain +3 max HP and heal 6. Gain 6 Block.', [['healBeasts', 6], ['block', 6]]),
   rite('b10', 'Seed Vault', 'BLOOM', 1, 'COMMON', 'Anchor 10. Draw 1.', [['anchor', 10], ['draw', 1]]),
   rite('b11', 'Overgrowth', 'BLOOM', 3, 'RARE', 'Gain 24 Block. Anchor 24. Exhaust.', [['block', 24], ['anchor', 24]], { exhaust: true }),
   rite('b12', 'Compost Rite', 'BLOOM', 1, 'UNCOMMON', 'Exhaust a random hand card. Heal 6, draw 1.', [['exhaustHand', 1], ['heal', 6], ['draw', 1]]),
@@ -126,7 +126,7 @@ export const CARD_DEFINITIONS = [
   rite('v13', 'Whispering Margin', 'VOID', 1, 'COMMON', 'Deal 8 damage. Draw 1.', [['dmg', 8], ['draw', 1]]),
   ward('v14', 'Grave Lantern', 'VOID', 1, 'UNCOMMON', 'beastDown', 'WARD: when your Beast falls, draw 2 and gain 1 Energy.', [['draw', 2], ['energy', 1]]),
   ward('v15', 'Reversal of Fate', 'VOID', 3, 'RARE', 'hurt', 'WARD: when you take damage, deal 16 to ALL enemies and heal 6.', [['dmgAll', 16], ['heal', 6]]),
-  ward('v16', 'Empty Throne', 'VOID', 2, 'UNCOMMON', 'summon', 'WARD: when an enemy summons, summon a 7/9 Wraith token.', [['token', 7]]),
+  ward('v16', 'Empty Throne', 'VOID', 2, 'UNCOMMON', 'summon', 'WARD: when an enemy summons, summon a 7/9 Wraith token.', [['token', 7, 'Wraith']]),
 
   // ---- ORRERY: energy, Charge and clockwork tricks ----
   beast('o01', 'Gear Sparrow', 'ORRERY', 1, 'COMMON', 5, 6, 2, 'On summon: Charge 1.', { onSummon: [['charge', 1]] }),
@@ -149,18 +149,18 @@ export const CARD_DEFINITIONS = [
   // ---- MENAGERIE: the beast swarm ----
   beast('m01', 'Starlight Foal', 'MENAGERIE', 1, 'COMMON', 6, 7, 2, '+2 ATK for each other Beast you control.', { atkPerBeast: 2 }),
   beast('m02', 'Pack Hunter Wolf', 'MENAGERIE', 2, 'COMMON', 8, 9, 3, 'Attacks the weakest enemy.', { huntsWeak: true }),
-  beast('m03', 'Twin Comet Cats', 'MENAGERIE', 2, 'UNCOMMON', 5, 5, 2, 'On summon: summon a 5/7 Comet Cat token.', { onSummon: [['token', 5]] }),
+  beast('m03', 'Twin Comet Cats', 'MENAGERIE', 2, 'UNCOMMON', 5, 5, 2, 'On summon: summon a 5/7 Comet Cat token.', { onSummon: [['token', 5, 'Comet Cat']] }),
   beast('m04', 'Armored Pangolin', 'MENAGERIE', 2, 'COMMON', 6, 15, 3, 'Guard. Takes attacks meant for you.', { guard: true }),
-  beast('m05', 'Sky Whale Calf', 'MENAGERIE', 3, 'UNCOMMON', 11, 16, 4, 'On summon: heal your Beasts 6.', { onSummon: [['healBeasts', 6]] }),
+  beast('m05', 'Sky Whale Calf', 'MENAGERIE', 3, 'UNCOMMON', 11, 16, 4, 'On summon: your Beasts gain +3 max HP and heal 6.', { onSummon: [['healBeasts', 6]] }),
   beast('m06', 'Ancient Starbear', 'MENAGERIE', 4, 'RARE', 16, 20, 6, 'On summon: your Beasts gain +3 ATK.', { onSummon: [['buffAtk', 3]] }),
   beast('m07', 'Burrow Mole', 'MENAGERIE', 1, 'COMMON', 5, 8, 2, 'On summon: search your deck for a Beast.', { onSummon: [['searchBeast', 1]] }),
   beast('m08', 'Lantern Jellyfish', 'MENAGERIE', 1, 'UNCOMMON', 4, 8, 2, 'Each turn: draw 1 card.', { turnDraw: 1 }),
-  rite('m09', 'Call of the Wild', 'MENAGERIE', 2, 'UNCOMMON', 'Summon a 6/8 Wild token Beast.', [['token', 6]]),
-  rite('m10', 'Feeding Time', 'MENAGERIE', 1, 'COMMON', 'Heal your Beasts 8. They gain +2 ATK.', [['healBeasts', 8], ['buffAtk', 2]]),
+  rite('m09', 'Call of the Wild', 'MENAGERIE', 2, 'UNCOMMON', 'Summon a 6/8 Wild Beast token.', [['token', 6, 'Wild Beast']]),
+  rite('m10', 'Feeding Time', 'MENAGERIE', 1, 'COMMON', 'Your Beasts gain +4 max HP, heal 8, and gain +2 ATK.', [['healBeasts', 8], ['buffAtk', 2]]),
   rite('m11', 'Alpha Roar', 'MENAGERIE', 2, 'UNCOMMON', 'Your Beasts gain +4 ATK. Dim 2 to ALL enemies.', [['buffAtk', 4], ['dimAll', 2]]),
   rite('m12', 'Evolution Chart', 'MENAGERIE', 3, 'RARE', 'Destroy your weakest Beast: summon a 14/16 token.', [['sacrificeToken', 14]]),
   rite('m13', 'Nesting Grounds', 'MENAGERIE', 2, 'UNCOMMON', 'Search your deck for a Beast. Gain 6 Block.', [['searchBeast', 1], ['block', 6]]),
-  ward('m14', 'Ambush Thicket', 'MENAGERIE', 2, 'UNCOMMON', 'attack', 'WARD: when an enemy attacks, summon a 7/9 token Beast.', [['token', 7]]),
+  ward('m14', 'Ambush Thicket', 'MENAGERIE', 2, 'UNCOMMON', 'attack', 'WARD: when an enemy attacks, summon a 7/9 Thicket Beast token.', [['token', 7, 'Thicket Beast']]),
   ward('m15', 'Shepherd Bell', 'MENAGERIE', 1, 'COMMON', 'beastDown', 'WARD: when your Beast falls, draw 2 cards.', [['draw', 2]]),
 
   // ---- CONVERGENCE: fuse two Beasts from the field ----
@@ -180,9 +180,9 @@ export const CARD_DEFINITIONS = [
   // ---- ASCENSION: tribute Beasts by total Magnitude ----
   ascension('a01', 'Rite of the First Star', 'RARE', 5, 'Dawn Herald', 15, 15, 6, 'Tribute Magnitude 5+: summon Dawn Herald 15/15.'),
   ascension('a02', 'Rite of the Deep Chart', 'RARE', 6, 'Chart Leviathan', 18, 20, 7, 'Tribute Magnitude 6+: summon Chart Leviathan 18/20.'),
-  ascension('a03', 'Rite of Embers', 'NAMED STAR', 7, 'Phoenix Cartographer', 20, 18, 8, 'Tribute Magnitude 7+: summon Phoenix Cartographer 20/18.', { onSummon: [['eclipseAll', 4]] }),
-  ascension('a04', 'Rite of the Hollow Sky', 'NAMED STAR', 8, 'Void Sovereign', 26, 22, 9, 'Tribute Magnitude 8+: summon Void Sovereign 26/22.', { onSummon: [['dmgAll', 12]] }),
-  ascension('a05', 'Rite of Seasons', 'NAMED STAR', 7, 'Four-Season Stag', 19, 24, 8, 'Tribute Magnitude 7+: summon Four-Season Stag 19/24.', { healTurn: 5 }),
+  ascension('a03', 'Rite of Embers', 'NAMED STAR', 7, 'Phoenix Cartographer', 20, 18, 8, 'Tribute Magnitude 7+: summon Phoenix Cartographer 20/18. On summon: Eclipse 4 to ALL enemies.', { onSummon: [['eclipseAll', 4]] }),
+  ascension('a04', 'Rite of the Hollow Sky', 'NAMED STAR', 8, 'Void Sovereign', 26, 22, 9, 'Tribute Magnitude 8+: summon Void Sovereign 26/22. On summon: deal 12 to ALL enemies.', { onSummon: [['dmgAll', 12]] }),
+  ascension('a05', 'Rite of Seasons', 'NAMED STAR', 7, 'Four-Season Stag', 19, 24, 8, 'Tribute Magnitude 7+: summon Four-Season Stag 19/24. Each turn: heal 5 HP.', { healTurn: 5 }),
   ascension('a06', 'Rite of the Final Meridian', 'NAMED STAR', 10, 'Meridian Dragon', 30, 30, 10, 'Tribute Magnitude 10+: summon Meridian Dragon 30/30.'),
 ];
 
@@ -227,12 +227,12 @@ export const STARTER_DECKS = {
 export const CARTOGRAPHERS = [
   {
     id: 'mira', name: 'MIRA THE EMBER-SCRIBE', hp: 84, energy: 3,
-    blurb: 'Starts with Eclipse and a set Ward. Burns slow, wins late.',
+    blurb: 'Starts with Eclipse and a Ward to set. Burns slow, wins late.',
     relic: 'ember-compass',
   },
   {
     id: 'theo', name: 'THEO THE BEAST-KEEPER', hp: 94, energy: 3,
-    blurb: 'Starts with three Beasts and thorns. The swarm is the shield.',
+    blurb: 'Starts with four Beasts and thorns. The swarm is the shield.',
     relic: 'shepherd-whistle',
   },
 ];

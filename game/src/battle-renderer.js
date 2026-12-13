@@ -32,8 +32,8 @@ function statusChips(enemy) {
 export function battleHtml(state) {
   const { run, battle, selectedHand, targetIdx, message } = state;
   const enemies = battle.enemies.map((enemy, index) => `
-    <div class="enemy ${enemy.hp <= 0 ? 'enemy-dead' : ''} ${index === targetIdx ? 'enemy-targeted' : ''} ${enemy.boss ? 'enemy-boss' : ''}"
-      data-action="target-enemy" data-index="${index}" title="Click to target">
+    <div class="enemy ${enemy.hp <= 0 ? 'enemy-dead' : ''} ${index === targetIdx && enemy.hp > 0 ? 'enemy-targeted' : ''} ${enemy.boss ? 'enemy-boss' : ''}"
+      ${enemy.hp > 0 ? `data-action="target-enemy" data-index="${index}" role="button" tabindex="0" title="Click to target"` : 'title="Destroyed"'}>
       ${enemy.hp > 0 ? intentHtml(enemy) : '<div class="intent intent-dead">DESTROYED</div>'}
       ${enemySvg(enemy.kind, enemy.boss)}
       <div class="enemy-name">${escapeHtml(enemy.name)}</div>

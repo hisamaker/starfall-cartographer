@@ -9,7 +9,7 @@ export const RELIC_DEFINITIONS = [
   { id: 'gilded-sextant', name: 'Gilded Sextant', icon: '✧', text: 'Gain 25% more Gold from battles.' },
   { id: 'moss-amulet', name: 'Moss Amulet', icon: '❀', text: 'Heal 4 HP after each battle.' },
   { id: 'thorn-brooch', name: 'Thorn Brooch', icon: '♆', text: 'Thorns 3 in every battle.' },
-  { id: 'anchor-chain', name: 'Anchor Chain', icon: '⚓', text: 'Anchor 5 at the start of each battle.' },
+  { id: 'anchor-chain', name: 'Anchor Chain', icon: '⚓', text: 'Start each battle with 5 Block and Anchor 5.' },
   { id: 'star-inkwell', name: 'Star Inkwell', icon: '✒', text: 'The first Ward you set each battle costs 0.' },
   { id: 'void-locket', name: 'Void Locket', icon: '◐', text: 'Gain 1 Energy when your Beast falls.' },
   { id: 'orrery-heart', name: 'Orrery Heart', icon: '⚙', text: 'Charge 1 at the start of each battle.' },

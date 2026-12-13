@@ -157,7 +157,7 @@ export function startBattle(run, roomType) {
   if (hasRelic(run, 'ember-compass')) for (const e of enemies) e.eclipse += 2;
   if (hasRelic(run, 'iron-astrolabe')) battle.block += 8;
   if (hasRelic(run, 'thorn-brooch')) battle.thorns += 3;
-  if (hasRelic(run, 'anchor-chain')) battle.anchor += 5;
+  if (hasRelic(run, 'anchor-chain')) { battle.anchor += 5; battle.block += 5; }
   if (hasRelic(run, 'orrery-heart')) battle.charge += 1;
   if (hasRelic(run, 'aether-coil')) battle.energy += 1;
   if (hasRelic(run, 'beast-bell')) {
@@ -253,7 +253,8 @@ export function resolveEffects(battle, fxList, ctx = {}) {
     const chosen = battle.enemies[ctx.targetIdx];
     return chosen && chosen.hp > 0 ? chosen : living[0];
   };
-  for (const [kind, rawAmount] of fxList || []) {
+  for (const fx of fxList || []) {
+    const [kind, rawAmount, fxName] = fx;
     const amount = scaledAmount(kind, rawAmount, ctx.upgraded);
     switch (kind) {
       case 'dmg': {
@@ -327,7 +328,7 @@ export function resolveEffects(battle, fxList, ctx = {}) {
         }
         break;
       case 'token':
-        summonBeast(battle, { id: 'token', name: 'Star Token', arch: 'NEUTRAL', atk: amount, hp: amount + 2, mag: 2 }, {});
+        summonBeast(battle, { id: 'token', name: fxName || 'Star Token', arch: 'NEUTRAL', atk: amount, hp: amount + 2, mag: 2 }, {});
         break;
       case 'returnDiscard': {
         for (let i = 0; i < amount && battle.discardPile.length && battle.hand.length < 10; i++) {
@@ -523,6 +524,9 @@ function beastAttackPhase(battle) {
 function enemyPhase(battle) {
   for (const enemy of battle.enemies) {
     if (enemy.hp <= 0) continue;
+    // Block from an earlier DEFEND protected this enemy through the
+    // player's turn; it expires as the enemy's own turn begins.
+    enemy.block = 0;
     if (enemy.eclipse > 0) {
       battle.log.push(`Eclipse burns ${enemy.name} for ${enemy.eclipse}.`);
       damageEnemy(battle, enemy, enemy.eclipse, 'Eclipse');
@@ -572,7 +576,8 @@ function enemyPhase(battle) {
   for (const enemy of battle.enemies) {
     enemy.dim = Math.max(0, enemy.dim - 1);
     enemy.fracture = Math.max(0, enemy.fracture - 1);
-    enemy.block = 0;
+    // Enemy Block deliberately survives into the player's turn, so a
+    // DEFEND intent actually absorbs the next round of attacks.
   }
   checkBattleWon(battle);
 }

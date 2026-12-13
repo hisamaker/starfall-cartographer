@@ -7,7 +7,10 @@ import {
   summonBeast, cardPlayProblem,
 } from './combat-engine.js';
 import { reachableNodes, nodeById, ROOM_ICONS } from './map-generator.js';
-import { draftCardChoices, battleGoldReward, draftRelicChoice, draftTonic, shopStock, draftEvent } from './reward-drafter.js';
+import {
+  draftCardChoices, battleGoldReward, draftRelicChoice, draftTonic,
+  shopStock, draftEvent, applyAetherFlask, applyEventEffect,
+} from './reward-drafter.js';
 import { relicById, tonicById } from './relic-effects.js';
 import { battleHtml } from './battle-renderer.js';
 import { mapHtml } from './map-renderer.js';
@@ -31,6 +34,7 @@ const state = {
   atlasFilter: 'ALL',
   returnScreen: 'title',
   removeMode: false,
+  confirmAbandon: false,
   startedAt: Date.now(),
   seedInput: params.get('seed') || 'STAR-137',
 };
@@ -72,6 +76,7 @@ function topBar() {
       ${run ? '<button data-action="open-deck">DECK</button>' : ''}
       <button data-action="open-help">HOW TO PLAY</button>
       <button data-action="toggle-mute">${isMuted() ? 'SOUND OFF' : 'SOUND ON'}</button>
+      ${run ? '<button data-action="abandon-run">ABANDON RUN</button>' : ''}
     </span>
   </nav>`;
 }
@@ -118,14 +123,17 @@ function helpHtml() {
     Death ends the run — that is the roguelike bargain.</p></section>
     <section><h3>BATTLE</h3><p>You draw 5 cards and gain ENERGY each turn. Click a card to play it;
     click an enemy to target it. Enemy INTENT labels show exactly what happens next turn — plan around them.
-    Your Beasts attack when you END TURN. Block absorbs damage, then fades unless you have Anchor. Each new act attunes you: +1 max Energy.</p></section>
+    Your Beasts attack when you END TURN. Block absorbs damage, then fades unless you have Anchor. Each new act attunes you: +1 max Energy.
+    After each battle you recover 8 HP, and defeating an act boss restores 40% of your max HP.</p></section>
     <section><h3>THE FIVE CATEGORIES</h3><p>♞ BEAST allies stay on the field (max 3). ✒ RITE effects resolve at once.
     ⛨ WARD cards are set face-down and trigger on enemy actions — several Wards resolve as a CHAIN, last set first.
     ⚭ CONVERGENCE fuses two Beasts of matching archetypes. ☀ ASCENSION tributes Beasts by total Magnitude.</p></section>
     <section><h3>STATUSES</h3><p>ECLIPSE burns each turn. DIM weakens enemy attacks. FRACTURE makes an enemy
     take more damage. CHARGE is Energy next turn. THORNS reflects damage. GUARD Beasts take attacks for you.</p></section>
-    <section><h3>KEYBOARD</h3><p>1–9 play that hand card. ←/→ move selection, ↑/↓ change target,
-    Enter plays the selected card, Space or E ends the turn, A opens the Atlas, D shows your deck, Esc goes back.</p></section>
+    <section><h3>KEYBOARD</h3><p>Tab moves between rooms, cards and buttons; Enter or Space chooses the
+    focused one, so the whole climb plays by keyboard alone. In battle, 1–9 play that hand card, ←/→ move
+    selection, ↑/↓ change target, Enter plays the selected card, Space or E ends the turn. A opens the Atlas,
+    D shows your deck, and Esc closes overlays or asks before abandoning the run.</p></section>
     <section><h3>DRAFTING</h3><p>After each battle choose 1 of 3 cards (or skip). Six archetypes —
     CINDER, TIDE, BLOOM, VOID, ORRERY, MENAGERIE — reward committing to a theme. Rest to heal or upgrade,
     shop to buy and remove, and keep Tonics for the boss.</p></section>
@@ -245,7 +253,7 @@ function endScreenHtml(victory) {
       <span>DAMAGE DEALT<strong>${stats.damageDealt}</strong></span>
       <span>BATTLES WON<strong>${stats.battlesWon}</strong></span>
       <span>BEASTS SUMMONED<strong>${stats.beastsSummoned}</strong></span>
-      <span>WARD CHAINS<strong>${stats.wardsTriggered}</strong></span>
+      <span>WARDS TRIGGERED<strong>${stats.wardsTriggered}</strong></span>
       <span>FUSIONS<strong>${stats.fusions}</strong></span>
       <span>ASCENSIONS<strong>${stats.ascensions}</strong></span>
       <span>DECK SIZE<strong>${run.deck.length}</strong></span>
@@ -254,7 +262,27 @@ function endScreenHtml(victory) {
     <button class="big-button" data-action="back-to-title">NEW RUN</button></main>`;
 }
 
+function abandonConfirmHtml() {
+  if (!state.confirmAbandon) return '';
+  return `<div class="confirm-backdrop" role="alertdialog" aria-label="Abandon this run">
+    <div class="confirm-box">
+      <h2>ABANDON THIS RUN?</h2>
+      <p>The chart, deck and relics of this climb will be lost.</p>
+      <div class="confirm-actions">
+        <button class="big-button" data-action="cancel-abandon">KEEP CLIMBING</button>
+        <button class="big-button alt" data-action="confirm-abandon">ABANDON RUN</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function render() {
+  // Keyboard players keep their place: remember which control had focus
+  // before the screen is redrawn and hand focus back to its successor.
+  const active = document.activeElement;
+  const focusKey = active && active.dataset && active.dataset.action
+    ? [active.dataset.action, active.dataset.index || '', active.dataset.node || '', active.dataset.id || ''].join('|')
+    : null;
   const screens = {
     title: titleHtml,
     cartographer: cartographerHtml,
@@ -272,8 +300,20 @@ function render() {
     victory: () => endScreenHtml(true),
     defeat: () => endScreenHtml(false),
   };
-  app.innerHTML = (screens[state.screen] || titleHtml)();
+  app.innerHTML = (screens[state.screen] || titleHtml)() + abandonConfirmHtml();
   window.scrollTo(0, 0);
+  if (state.confirmAbandon) {
+    const keep = app.querySelector('[data-action="cancel-abandon"]');
+    if (keep) keep.focus();
+  } else if (focusKey) {
+    const [action, index, node, id] = focusKey.split('|');
+    const selector = `[data-action="${action}"]`
+      + (index ? `[data-index="${index}"]` : '')
+      + (node ? `[data-node="${node}"]` : '')
+      + (id ? `[data-id="${id}"]` : '');
+    const successor = app.querySelector(selector);
+    if (successor) successor.focus();
+  }
 }
 
 function goTo(screen) {
@@ -293,6 +333,7 @@ function startRun(characterId) {
   state.startedAt = Date.now();
   state.battle = null;
   state.message = '';
+  state.confirmAbandon = false;
   Sound.summon();
   startPad();
   goTo('map');
@@ -307,6 +348,8 @@ function enterRoom(nodeId) {
   node.visited = true;
   run.floor = run.act * 8 + node.row;
   state.message = '';
+  const flaskTonic = applyAetherFlask(run);
+  if (flaskTonic) state.message = `Aether Flask: free Tonic gained — ${tonicById(flaskTonic).name}.`;
   if (node.type === 'BATTLE' || node.type === 'ELITE' || node.type === 'BOSS') {
     state.battle = startBattle(run, node.type);
     state.targetIdx = 0;
@@ -414,49 +457,6 @@ function playHandCard(index) {
   if (!finishBattleIfOver()) render();
 }
 
-function applyEventEffect(effect) {
-  const run = state.run;
-  const notes = [];
-  if (effect.heal) { run.hp = Math.min(run.maxHp, run.hp + effect.heal); notes.push(`Healed ${effect.heal} HP.`); }
-  if (effect.hp) { run.hp = Math.max(1, run.hp + effect.hp); notes.push(`Lost ${-effect.hp} HP.`); }
-  if (effect.maxHp) { run.maxHp += effect.maxHp; run.hp = Math.min(run.hp, run.maxHp); notes.push(`Max HP ${effect.maxHp}.`); }
-  if (effect.gold) {
-    if (effect.gold < 0 && run.gold < -effect.gold) { notes.push('Not enough Gold — nothing happens.'); }
-    else { run.gold += effect.gold; notes.push(`${effect.gold > 0 ? 'Gained' : 'Paid'} ${Math.abs(effect.gold)} Gold.`); }
-  }
-  if (effect.relic) {
-    const relic = draftRelicChoice(run.rng, run);
-    if (relic) { run.relics.push(relic); notes.push(`Relic gained: ${relicById(relic).name}.`); }
-  }
-  if (effect.tonic) {
-    const tonic = draftTonic(run.rng);
-    const slot = run.tonics.indexOf(null);
-    if (slot >= 0) { run.tonics[slot] = tonic; notes.push(`Tonic gained: ${tonicById(tonic).name}.`); }
-    else notes.push('Tonic slots full.');
-  }
-  if (effect.card || effect.beastCard) {
-    let choices = draftCardChoices(run.rng, run, 6, 4);
-    if (effect.beastCard) choices = choices.filter((id) => cardById(id).category === 'BEAST');
-    const id = choices[0] || 'n01';
-    run.deck.push({ uid: `card-event-${run.deck.length}-${Date.now()}`, id, upgraded: false });
-    notes.push(`Card added: ${cardById(id).name}.`);
-  }
-  if (effect.upgrade) {
-    const pool = run.deck.filter((entry) => !entry.upgraded);
-    if (pool.length) {
-      const entry = run.rng.pick(pool);
-      entry.upgraded = true;
-      notes.push(`Upgraded ${cardById(entry.id).name}+.`);
-    }
-  }
-  if (effect.removeRandom && run.deck.length > 5) {
-    const index = run.rng.nextInt(0, run.deck.length - 1);
-    const [gone] = run.deck.splice(index, 1);
-    notes.push(`Removed ${cardById(gone.id).name} from your deck.`);
-  }
-  return notes.join(' ') || 'You walk on, unchanged.';
-}
-
 const actions = {
   'choose-cartographer': () => {
     const input = document.getElementById('seed-input');
@@ -469,11 +469,29 @@ const actions = {
   'open-deck': () => { if (state.run) openOverlay('deck'); },
   'open-help': () => openOverlay('help'),
   'go-back': () => goTo(state.returnScreen || 'title'),
-  'back-to-title': () => { state.run = null; state.battle = null; goTo('title'); },
+  'back-to-title': () => { state.run = null; state.battle = null; state.confirmAbandon = false; goTo('title'); },
+  'abandon-run': () => { if (state.run) { state.confirmAbandon = true; render(); } },
+  'cancel-abandon': () => { state.confirmAbandon = false; render(); },
+  'confirm-abandon': () => {
+    state.run = null;
+    state.battle = null;
+    state.reward = null;
+    state.shop = null;
+    state.event = null;
+    state.confirmAbandon = false;
+    goTo('title');
+  },
   'toggle-mute': () => { setMuted(!isMuted()); render(); },
   'atlas-filter': (el) => { state.atlasFilter = el.dataset.filter; render(); },
   'enter-room': (el) => { Sound.click(); enterRoom(el.dataset.node); },
-  'target-enemy': (el) => { state.targetIdx = Number(el.dataset.index); render(); },
+  'target-enemy': (el) => {
+    const index = Number(el.dataset.index);
+    // A destroyed enemy can never become the target; cards would
+    // otherwise fly silently at a different enemy than the one clicked.
+    if (!state.battle || !state.battle.enemies[index] || state.battle.enemies[index].hp <= 0) return;
+    state.targetIdx = index;
+    render();
+  },
   'play-card': (el) => playHandCard(Number(el.dataset.index)),
   'end-turn': () => {
     if (!state.battle) return;
@@ -547,7 +565,7 @@ const actions = {
   'leave-room': () => afterRoom(),
   'event-choice': (el) => {
     const choice = state.event.choices[Number(el.dataset.index)];
-    state.message = applyEventEffect(choice.effect);
+    state.message = applyEventEffect(state.run, choice.effect);
     Sound.click();
     // Show the outcome, then continue on the next click of the button below.
     app.innerHTML = `${topBar()}<main class="center-screen"><h2>? ${escapeHtml(state.event.title)}</h2>
@@ -556,17 +574,62 @@ const actions = {
   },
 };
 
-document.addEventListener('click', (event) => {
-  const el = event.target.closest('[data-action]');
+// Double-click guard: every action redraws the whole screen, so a fast
+// second click lands on whatever slid into the same spot — the next hand
+// card, the next map room, a second END TURN. The same control firing
+// again within a beat is treated as one intent, not two.
+let lastActionSignature = '';
+let lastActionAt = 0;
+function runAction(el, event) {
   if (!el || el.disabled) return;
+  const signature = [el.dataset.action, el.dataset.index || '', el.dataset.node || '',
+    el.dataset.id || '', el.dataset.fusion || ''].join('|');
+  const now = Date.now();
+  if (signature === lastActionSignature && now - lastActionAt < 350) return;
+  lastActionSignature = signature;
+  lastActionAt = now;
   const handler = actions[el.dataset.action];
   if (handler) handler(el, event);
+}
+
+document.addEventListener('click', (event) => {
+  runAction(event.target.closest('[data-action]'), event);
 });
 
 document.addEventListener('keydown', (event) => {
   if (event.target && event.target.tagName === 'INPUT') return;
   const key = event.key;
-  if (key === 'Escape') { actions['go-back'](); return; }
+  if (key === 'Escape') {
+    // Esc never throws a run away: it closes overlays, backs out of the
+    // cartographer choice, or asks before abandoning a run in progress.
+    if (state.confirmAbandon) actions['cancel-abandon']();
+    else if (state.screen === 'atlas' || state.screen === 'deck' || state.screen === 'help') actions['go-back']();
+    else if (state.screen === 'cartographer') goTo('title');
+    else if (state.run && state.screen !== 'victory' && state.screen !== 'defeat') actions['abandon-run']();
+    return;
+  }
+  if (state.confirmAbandon) {
+    if (key === 'Enter' || key === ' ') {
+      const el = event.target.closest ? event.target.closest('[data-action]') : null;
+      if (el && el.tagName !== 'BUTTON') { event.preventDefault(); runAction(el, event); }
+    }
+    return;
+  }
+  // Enter / Space on a focused control activates that control and only
+  // that control. Buttons fire natively; role="button" cards, rooms and
+  // choices are activated here. Either way the battle shortcuts below
+  // must not also play a card or end the turn.
+  if (key === 'Enter' || key === ' ') {
+    const el = event.target.closest ? event.target.closest('[data-action]') : null;
+    if (el) {
+      if (el.tagName !== 'BUTTON') {
+        event.preventDefault();
+        if (!event.repeat) runAction(el, event);
+      }
+      return;
+    }
+  }
+  if (event.repeat && (key === 'Enter' || key === ' ' || /^[1-9eE]$/.test(key))) return;
   if (key.toLowerCase() === 'a') { openOverlay('atlas'); return; }
   if (key.toLowerCase() === 'd' && state.run) { openOverlay('deck'); return; }
   if (state.screen !== 'battle' || !state.battle) {

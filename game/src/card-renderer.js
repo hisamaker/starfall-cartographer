@@ -1,6 +1,49 @@
 // Card and creature rendering: crisp DOM cards with cost orbs, rarity gems
 // and archetype colours, plus small vector portraits drawn per creature kind.
 import { ARCHETYPE_COLORS } from './card-database.js';
+import { scaledAmount } from './combat-engine.js';
+
+// The numbers printed on an upgraded card must be the numbers the engine
+// will actually use: scalable effect amounts grow by the upgrade factor,
+// Beast and Ascension summons gain +2 ATK / +3 HP, and everything else
+// (draw counts, Anchor, on-summon effects) stays exactly as printed.
+export function displayCardText(card, upgraded) {
+  if (!upgraded) return card.text;
+  let text = card.text;
+  if (card.category === 'ASCENSION') {
+    text = text.replace(`${card.atk}/${card.hp}`, `${card.atk + 2}/${card.hp + 3}`);
+    return text;
+  }
+  if (card.category !== 'RITE' && card.category !== 'WARD') return text;
+  // Walk the effect list in order, consuming the matching number in the
+  // text each time, so repeated amounts (heal 6, then gain 6 Block) map
+  // to the right effect instead of the first occurrence every time.
+  let cursor = 0;
+  for (const [kind, amount] of card.fx || []) {
+    const scaled = scaledAmount(kind, amount, true);
+    if (kind === 'token') {
+      const printed = `${amount}/${amount + 2}`;
+      const at = text.indexOf(printed, cursor);
+      if (at >= 0) {
+        const shown = `${scaled}/${scaled + 2}`;
+        text = text.slice(0, at) + shown + text.slice(at + printed.length);
+        cursor = at + shown.length;
+      }
+      continue;
+    }
+    const pattern = new RegExp(`(?<![0-9])${amount}(?![0-9])`, 'g');
+    pattern.lastIndex = cursor;
+    const match = pattern.exec(text);
+    if (!match) continue;
+    if (scaled !== amount) {
+      text = text.slice(0, match.index) + scaled + text.slice(match.index + match[0].length);
+      cursor = match.index + String(scaled).length;
+    } else {
+      cursor = match.index + match[0].length;
+    }
+  }
+  return text;
+}
 
 export function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (ch) => ({
@@ -14,8 +57,11 @@ const CATEGORY_ICON = { BEAST: '♞', RITE: '✒', WARD: '⛨', CONVERGENCE: '�
 export function cardHtml(card, options = {}) {
   const color = ARCHETYPE_COLORS[card.arch] || '#c9b458';
   const upgraded = options.upgraded ? '+' : '';
+  const shownText = displayCardText(card, Boolean(options.upgraded));
+  const atkBonus = options.upgraded && card.category !== 'CONVERGENCE' ? 2 : 0;
+  const hpBonus = options.upgraded && card.category !== 'CONVERGENCE' ? 3 : 0;
   const stats = card.atk !== undefined
-    ? `<div class="card-stats"><span>ATK ${card.atk}</span><span>HP ${card.hp}</span><span>MAG ${card.mag}</span></div>`
+    ? `<div class="card-stats"><span>ATK ${card.atk + atkBonus}</span><span>HP ${card.hp + hpBonus}</span><span>MAG ${card.mag}</span></div>`
     : '';
   const materials = card.materials
     ? `<div class="card-materials">${card.materials[0] === 'NEUTRAL' ? 'ANY + ANY' : card.materials.join(' + ')}</div>`
@@ -23,7 +69,7 @@ export function cardHtml(card, options = {}) {
   const tribute = card.tribute ? `<div class="card-materials">TRIBUTE MAG ${card.tribute}+</div>` : '';
   return `
   <article class="card ${options.small ? 'card-small' : ''} ${options.disabled ? 'card-disabled' : ''} ${options.selected ? 'card-selected' : ''}"
-    style="--arch:${color}" ${options.attrs || ''} title="${escapeHtml(card.name)} — ${escapeHtml(card.text)}">
+    style="--arch:${color}" ${options.attrs || ''} title="${escapeHtml(card.name)}${upgraded} — ${escapeHtml(shownText)}">
     <header class="card-head">
       <span class="cost-orb" title="Energy cost">${card.cost}</span>
       <span class="card-name">${escapeHtml(card.name)}${upgraded}</span>
@@ -32,7 +78,7 @@ export function cardHtml(card, options = {}) {
     <div class="card-art">${creatureSvg(card.arch, card.category)}<span class="card-cat">${CATEGORY_ICON[card.category] || ''} ${card.category}</span></div>
     <div class="card-type">${card.arch} · ${card.rarity}</div>
     ${materials}${tribute}
-    <p class="card-text">${escapeHtml(card.text)}</p>
+    <p class="card-text">${escapeHtml(shownText)}</p>
     ${stats}
     ${options.keyHint ? `<span class="key-hint">${options.keyHint}</span>` : ''}
   </article>`;

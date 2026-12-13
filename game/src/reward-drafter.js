@@ -1,7 +1,7 @@
 // Reward drafting, shop stock and event tables: everything a room can offer
 // after a battle, weighted so rare cards feel earned rather than expected.
 import { DRAFTABLE_CARDS, cardById } from './card-database.js';
-import { TONIC_DEFINITIONS, unownedRelics } from './relic-effects.js';
+import { TONIC_DEFINITIONS, hasRelic, relicById, tonicById, unownedRelics } from './relic-effects.js';
 
 const RARITY_WEIGHTS = { COMMON: 62, UNCOMMON: 28, RARE: 9, 'NAMED STAR': 1 };
 
@@ -123,4 +123,61 @@ export const EVENT_TABLE = [
 
 export function draftEvent(rng) {
   return rng.pick(EVENT_TABLE);
+}
+
+// Aether Flask: entering any room grants a free Tonic while a slot is open.
+export function applyAetherFlask(run) {
+  if (!hasRelic(run, 'aether-flask')) return null;
+  const slot = run.tonics.indexOf(null);
+  if (slot < 0) return null;
+  const tonic = draftTonic(run.rng);
+  run.tonics[slot] = tonic;
+  return tonic;
+}
+
+// One event choice, applied whole or not at all: a choice that costs Gold
+// the player does not have grants nothing — no card, no relic, no heal.
+export function applyEventEffect(run, effect) {
+  if (effect.gold && effect.gold < 0 && run.gold < -effect.gold) {
+    return 'Not enough Gold — nothing happens.';
+  }
+  const notes = [];
+  if (effect.heal) { run.hp = Math.min(run.maxHp, run.hp + effect.heal); notes.push(`Healed ${effect.heal} HP.`); }
+  if (effect.hp) { run.hp = Math.max(1, run.hp + effect.hp); notes.push(`Lost ${-effect.hp} HP.`); }
+  if (effect.maxHp) { run.maxHp += effect.maxHp; run.hp = Math.min(run.hp, run.maxHp); notes.push(`Max HP ${effect.maxHp}.`); }
+  if (effect.gold) {
+    run.gold += effect.gold;
+    notes.push(`${effect.gold > 0 ? 'Gained' : 'Paid'} ${Math.abs(effect.gold)} Gold.`);
+  }
+  if (effect.relic) {
+    const relic = draftRelicChoice(run.rng, run);
+    if (relic) { run.relics.push(relic); notes.push(`Relic gained: ${relicById(relic).name}.`); }
+  }
+  if (effect.tonic) {
+    const tonic = draftTonic(run.rng);
+    const slot = run.tonics.indexOf(null);
+    if (slot >= 0) { run.tonics[slot] = tonic; notes.push(`Tonic gained: ${tonicById(tonic).name}.`); }
+    else notes.push('Tonic slots full.');
+  }
+  if (effect.card || effect.beastCard) {
+    let choices = draftCardChoices(run.rng, run, 6, 4);
+    if (effect.beastCard) choices = choices.filter((id) => cardById(id).category === 'BEAST');
+    const id = choices[0] || 'n01';
+    run.deck.push({ uid: `card-event-${run.deck.length}-${run.rng.nextInt(0, 999999)}`, id, upgraded: false });
+    notes.push(`Card added: ${cardById(id).name}.`);
+  }
+  if (effect.upgrade) {
+    const pool = run.deck.filter((entry) => !entry.upgraded);
+    if (pool.length) {
+      const entry = run.rng.pick(pool);
+      entry.upgraded = true;
+      notes.push(`Upgraded ${cardById(entry.id).name}+.`);
+    }
+  }
+  if (effect.removeRandom && run.deck.length > 5) {
+    const index = run.rng.nextInt(0, run.deck.length - 1);
+    const [gone] = run.deck.splice(index, 1);
+    notes.push(`Removed ${cardById(gone.id).name} from your deck.`);
+  }
+  return notes.join(' ') || 'You walk on, unchanged.';
 }
