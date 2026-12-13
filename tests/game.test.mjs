@@ -17,8 +17,12 @@ import {
   MAX_BEASTS_ON_FIELD,
 } from '../game/src/combat-engine.js';
 import { generateActMap, generateRunMaps, mapIsSolvable, reachableNodes, bossNode, ROOM_TYPES } from '../game/src/map-generator.js';
-import { draftCardChoices, shopStock, cardPrice, battleGoldReward, EVENT_TABLE, draftRelicChoice } from '../game/src/reward-drafter.js';
+import {
+  draftCardChoices, shopStock, cardPrice, battleGoldReward, EVENT_TABLE,
+  draftRelicChoice, applyAetherFlask, applyEventEffect,
+} from '../game/src/reward-drafter.js';
 import { RELIC_DEFINITIONS, TONIC_DEFINITIONS } from '../game/src/relic-effects.js';
+import { displayCardText, cardHtml } from '../game/src/card-renderer.js';
 
 function sandboxBattle(seed = 'TEST-1') {
   const run = createRun(seed, 'mira');
@@ -571,4 +575,138 @@ test('integration: same seed replays the same run skeleton', () => {
   const battleB = startBattle(b, 'BATTLE');
   assert.deepEqual(battleA.hand.map((e) => e.id), battleB.hand.map((e) => e.id));
   assert.deepEqual(battleA.enemies.map((e) => e.name), battleB.enemies.map((e) => e.name));
+});
+
+// ---------- Regression tests for the verification pass ----------
+test('aether flask grants a free tonic on room entry, only with a free slot', () => {
+  const run = createRun('flask', 'mira');
+  assert.equal(applyAetherFlask(run), null); // relic not owned yet
+  run.relics.push('aether-flask');
+  const granted = applyAetherFlask(run);
+  assert.ok(granted);
+  assert.equal(run.tonics.filter(Boolean).length, 2);
+  run.tonics = ['healing-tonic', 'aether-tonic', 'stone-tonic'];
+  assert.equal(applyAetherFlask(run), null); // slots full: nothing granted
+});
+
+test('anchor chain starts the battle with block as well as anchor', () => {
+  const run = createRun('anchor-chain', 'theo');
+  run.relics.push('anchor-chain');
+  const battle = startBattle(run, 'BATTLE');
+  assert.equal(battle.anchor, 5);
+  assert.ok(battle.block >= 5);
+});
+
+test('enemy DEFEND block survives the player turn and expires next phase', () => {
+  const { battle } = sandboxBattle();
+  const enemy = battle.enemies[0];
+  battle.enemies = [enemy];
+  enemy.hp = enemy.maxHp = 100; enemy.block = 0; enemy.fracture = 0; enemy.eclipse = 0;
+  enemy.pattern = [['DEFEND', 10], ['ATTACK', 5]];
+  enemy.patternIdx = 0;
+  battle.hand = [];
+  endTurn(battle); // enemy defends for 10
+  assert.equal(enemy.block, 10);
+  damageEnemy(battle, enemy, 6, 'test'); // player turn: block absorbs
+  assert.equal(enemy.hp, 100);
+  assert.equal(enemy.block, 4);
+  battle.hand = [];
+  endTurn(battle); // block expires as the enemy acts again
+  assert.equal(enemy.block, 0);
+});
+
+test('token beasts carry the name printed on their card', () => {
+  const cases = [
+    ['c15', 'Phoenix'], ['v16', 'Wraith'], ['m09', 'Wild Beast'], ['m14', 'Thicket Beast'],
+  ];
+  for (const [cardId, tokenName] of cases) {
+    const { battle } = sandboxBattle(`token-${cardId}`);
+    giveCard(battle, cardId);
+    playCard(battle, 0, 0);
+    if (cardById(cardId).category === 'WARD') triggerWards(battle, cardById(cardId).trigger, battle.enemies[0]);
+    assert.ok(battle.beasts.some((b) => b.name === tokenName), `${cardId} should summon ${tokenName}`);
+  }
+  const { battle } = sandboxBattle('token-m03');
+  giveCard(battle, 'm03');
+  playCard(battle, 0, 0);
+  assert.ok(battle.beasts.some((b) => b.name === 'Comet Cat'));
+});
+
+test('healBeasts matches its printed text: +half max HP, full heal', () => {
+  const { battle } = sandboxBattle();
+  const beast = summonBeast(battle, { id: 'hb', name: 'Hurt Beast', arch: 'BLOOM', atk: 3, hp: 10, mag: 2 }, {});
+  beast.hp = 4;
+  giveCard(battle, 'b09'); // Bark Armor: +3 max HP, heal 6, gain 6 Block
+  battle.block = 0;
+  playCard(battle, 0, 0);
+  assert.equal(beast.maxHp, 13);
+  assert.equal(beast.hp, 10);
+  assert.equal(battle.block, 6);
+  assert.match(cardById('b09').text, /\+3 max HP and heal 6/);
+  assert.match(cardById('m05').text, /\+3 max HP and heal 6/);
+  assert.match(cardById('m10').text, /\+4 max HP, heal 8/);
+});
+
+test('upgraded card text prints the numbers the engine will use', () => {
+  assert.equal(displayCardText(cardById('n07'), true), 'Deal 12 damage.');
+  assert.equal(displayCardText(cardById('n07'), false), 'Deal 8 damage.');
+  // Repeated amounts map to their own effect: heal stays 6, Block grows.
+  assert.equal(
+    displayCardText(cardById('b09'), true),
+    'Your Beasts gain +3 max HP and heal 6. Gain 9 Block.',
+  );
+  assert.match(displayCardText(cardById('c15'), true), /12\/14 Phoenix/);
+  assert.match(displayCardText(cardById('a03'), true), /Phoenix Cartographer 22\/21/);
+  assert.match(displayCardText(cardById('b11'), true), /Gain 34 Block\. Anchor 24\./);
+  const html = cardHtml(cardById('n01'), { upgraded: true });
+  assert.match(html, /ATK 7/);
+  assert.match(html, /HP 10/);
+  assert.match(html, /Lantern Pup\+/);
+});
+
+test('ascension cards print their extra summon effects', () => {
+  assert.match(cardById('a03').text, /Eclipse 4 to ALL/);
+  assert.match(cardById('a04').text, /deal 12 to ALL/);
+  assert.match(cardById('a05').text, /heal 5 HP/);
+  const { battle } = sandboxBattle('asc-a03');
+  battle.enemies.forEach((e) => { e.eclipse = 0; });
+  summonBeast(battle, { id: 'ta', name: 'Tribute A', arch: 'NEUTRAL', atk: 2, hp: 8, mag: 4 }, {});
+  summonBeast(battle, { id: 'tb', name: 'Tribute B', arch: 'NEUTRAL', atk: 2, hp: 8, mag: 4 }, {});
+  giveCard(battle, 'a03');
+  playCard(battle, 0, 0);
+  assert.ok(battle.enemies.every((e) => e.eclipse >= 4));
+});
+
+test('event choices that cost unaffordable gold grant nothing at all', () => {
+  const run = createRun('event-gold', 'mira');
+  run.gold = 10;
+  const deckBefore = run.deck.length;
+  const note = applyEventEffect(run, { gold: -40, beastCard: true });
+  assert.match(note, /Not enough Gold/);
+  assert.equal(run.gold, 10);
+  assert.equal(run.deck.length, deckBefore);
+  run.gold = 100;
+  const paid = applyEventEffect(run, { gold: -40, beastCard: true });
+  assert.match(paid, /Paid 40 Gold/);
+  assert.equal(run.gold, 60);
+  assert.equal(run.deck.length, deckBefore + 1);
+  assert.equal(cardById(run.deck[run.deck.length - 1].id).category, 'BEAST');
+});
+
+test('cartographer blurbs match their starting decks', () => {
+  const theoBeasts = STARTER_DECKS.theo.filter((id) => cardById(id).category === 'BEAST').length;
+  assert.equal(theoBeasts, 4);
+  assert.match(CARTOGRAPHERS.find((c) => c.id === 'theo').blurb, /four Beasts/);
+  const miraWards = STARTER_DECKS.mira.filter((id) => cardById(id).category === 'WARD').length;
+  assert.equal(miraWards, 1);
+  assert.match(CARTOGRAPHERS.find((c) => c.id === 'mira').blurb, /Ward to set/);
+});
+
+test('integration: aether flask and anchor chain work inside a real battle flow', () => {
+  const run = createRun('relic-flow', 'theo');
+  run.relics.push('aether-flask', 'anchor-chain');
+  applyAetherFlask(run);
+  assert.equal(run.tonics.filter(Boolean).length, 2);
+  const battle = autoBattle(run, 'BATTLE');
+  assert.ok(battle.over);
 });
